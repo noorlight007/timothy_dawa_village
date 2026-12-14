@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+anthropic
+httpx
+python-dotenv
+mongoengine
+gunicorn
