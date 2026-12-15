@@ -59,6 +59,7 @@ async def verify(
 
 @app.post("/webhook")
 async def receive(request: Request):
+    print("POST /webhook hit. headers=%s", dict(request.headers))
     logger.info("POST /webhook hit. headers=%s", dict(request.headers))
 
     try:
