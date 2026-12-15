@@ -31,6 +31,16 @@ logger = logging.getLogger("whatsapp-bot")
 app = FastAPI(title="Dawa Village WhatsApp bot")
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
+
+@app.get("/privacy")
+async def privacy():
+    return FileResponse(Path(__file__).parent / "static" / "privacy.html")
+
+
+@app.get("/terms")
+async def terms():
+    return FileResponse(Path(__file__).parent / "static" / "terms.html")
+
 @app.get("/webhook")
 async def verify(
     mode: str | None = Query(None, alias="hub.mode"),
