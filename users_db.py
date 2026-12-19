@@ -8,7 +8,7 @@ connect(
 )
 
 
-class MessageHistory(EmbeddedDocument):
+class DawaMessageHistory(EmbeddedDocument):
     role = StringField(
         required=True,
         choices=["user", "bot", "admin"]
@@ -17,7 +17,7 @@ class MessageHistory(EmbeddedDocument):
     created_at = DateTimeField(default=datetime.utcnow)
 
 
-class WpUser(Document):
+class DawaWpUser(Document):
     id = SequenceField(primary_key=True)
 
     wp_name = StringField(required=True)
@@ -28,7 +28,7 @@ class WpUser(Document):
     auto_bot_reply = BooleanField(default=True)
 
     message_history = ListField(
-        EmbeddedDocumentField(MessageHistory),
+        EmbeddedDocumentField(DawaMessageHistory),
         default=list
     )
     last_user_message_datetime = DateTimeField()
@@ -53,7 +53,7 @@ class WpUser(Document):
 # ============================================================
 def get_all_users():
     # get users , and last_user_message_datetime in descending order
-    users = WpUser.objects.exclude("message_history").order_by("-last_user_message_datetime")
+    users = DawaWpUser.objects.exclude("message_history").order_by("-last_user_message_datetime")
     return [
         {
             "id": user.id,
@@ -76,12 +76,12 @@ def store_user(wp_name, wp_number):
     will be returned instead of creating a duplicate.
     """
 
-    user = WpUser.objects(wp_number=wp_number).first()
+    user = DawaWpUser.objects(wp_number=wp_number).first()
 
     if user:
         return user
 
-    user = WpUser(
+    user = DawaWpUser(
         wp_name=wp_name,
         wp_number=wp_number
     )
@@ -100,17 +100,17 @@ def find_user(wp_number=None, wp_name=None):
         2. wp_name
 
     Returns:
-        WpUser object or None
+        DawaWpUser object or None
     """
 
     if wp_number:
-        user = WpUser.objects(wp_number=wp_number).first()
+        user = DawaWpUser.objects(wp_number=wp_number).first()
 
         if user:
             return user
 
     if wp_name:
-        return WpUser.objects(wp_name=wp_name).first()
+        return DawaWpUser.objects(wp_name=wp_name).first()
 
     return None
 
@@ -149,7 +149,7 @@ def update_user(
     Only the values that are not None will be updated.
 
     Returns:
-        Updated WpUser object or None
+        Updated DawaWpUser object or None
     """
 
     user = find_user(wp_number=wp_number)
@@ -198,7 +198,7 @@ def store_message(
     if not user:
         return None
 
-    message = MessageHistory(
+    message = DawaMessageHistory(
         role=role,
         content=content,
         created_at=datetime.utcnow()
@@ -274,7 +274,7 @@ def get_message_history(wp_number):
     Get the message history for a user.
 
     Returns:
-        List of MessageHistory objects or None if user not found
+        List of DawaMessageHistory objects or None if user not found
     """
 
     user = find_user(wp_number=wp_number)
