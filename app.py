@@ -334,6 +334,20 @@ async def receive(request: Request):
                     print("Auto bot reply is enabled. Sending auto reply...")
                     # Keep your Celery async processing
                     # process_webhook.delay(data)
+                    send_whatsapp_message(
+                        payload={
+                            "messaging_product": "whatsapp",
+                            "to": sender,
+                            "type": "text",
+                            "text": {
+                                "body": "Thank you for your message. We will get back to you shortly."
+                            }
+                        },
+                        headers={
+                            "Authorization": f"Bearer {ACCESS_TOKEN}"
+                        },
+                        url=f"https://graph.facebook.com/v27.0/{PHONE_NUMBER_ID}/messages"
+                    )
                     print("sent")
                 # print(data)
 
