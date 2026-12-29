@@ -1,7 +1,8 @@
 from celery_app import celery
 # Utils import
 from utils import (send_whatsapp_message, extract_message_fields, get_booking_message, get_cancellation_message,
-                   get_booking_info_message, get_update_message, get_available_rooms_message)
+                   get_booking_info_message, get_update_message, get_available_rooms_message,
+                   send_dawa_booking_notification)
 from bookings import create_booking, cancel_booking, get_booking, update_booking, get_available_rooms
 from wp_carousel_msg import villa_pictures_carousel_payload
 from deepseek_utils import (get_ds_function_tools, get_ai_instruction, serialize_content_blocks, get_deepseek_response_text)
@@ -15,6 +16,8 @@ load_dotenv()
 PHONE_NUMBER_ID=os.getenv("PHONE_NUMBER_ID")
 ACCESS_TOKEN = os.getenv("ACCESS_TOKEN")
 VERIFY_TOKEN = os.getenv("VERIFY_TOKEN")
+# WhatsApp number that is notified of every new booking
+BOOKING_NOTIFY_NUMBER = os.getenv("BOOKING_NOTIFY_NUMBER")
 ANTHROPIC_BASE_URL = os.getenv("ANTHROPIC_BASE_URL")
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
 
@@ -253,6 +256,19 @@ def process_webhook(self, payload: dict):
                         process_ai_message.delay({"to": sender, "role": "bot", "content": msg_body})
                     except Exception as e:
                         print(f"Sending the booking message failed: {e!r}")
+
+                    if result["success"] and not BOOKING_NOTIFY_NUMBER:
+                        print("BOOKING_NOTIFY_NUMBER is not set, booking notification not sent")
+                    elif result["success"]:
+                        booking = result["booking_data"]
+                        try:
+                            send_dawa_booking_notification(
+                                BOOKING_NOTIFY_NUMBER, booking["guest_name"], booking["contact_number"],
+                                booking["check_in"], booking["check_out"], booking["adults"], booking["children"],
+                                booking["room_names"], headers, url
+                            )
+                        except Exception as e:
+                            print(f"Sending the booking notification failed: {e!r}")
 
                     # marking that a message has already been sent to the user, so we don't send DeepSeek's text response again.
                     message_sent_already = True

@@ -78,7 +78,7 @@ We are going to use these following tools:
 - Name of the user
 - WhatsApp / Contact number of the user
 - check-in date
-- check-out date
+- check-out date / number of nights
 - Number of adults
 - Number of children
 - Room type (Lavender, Mint, Rosemary, Aloe, Ginger, Lemongrass) (can be multiple rooms)
@@ -88,7 +88,7 @@ We are going to use these following tools:
 
 For creating a booking, you will get information or ask questions in this way:
 * First, ask the user for their name and contact number. You will also mention that the user can make the current WhatsApp number as their contact number for the booking.
-* In the second window, ask the user for their check-in and check-out dates. 
+* In the second window, ask the user for their check-in and check-out dates. Also, ask them for the number of nights they would like to stay. You will also mention that the user can provide either the check-out date or the number of nights they would like to stay, but not both.
 * In the third window, ask the user for the number of adults and children who will be staying in the room(s).
 * In the fourth window, ask the user for the room type(s) they would like to book. You will provide them with the list of available rooms and their prices for the specific dates they have provided. Execute show_available_rooms tool before asking for the room type(s) to provide them with the available rooms and their prices.
 * In the fifth window, ask the user for any special requests they may have for their stay. This is optional and can be skipped if the user does not have any special requests.

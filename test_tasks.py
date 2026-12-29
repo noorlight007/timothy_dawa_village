@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import tasks
+import utils
 
 INPUT = {"name": "Ann", "check_in": "2030-01-01", "check_out": "2030-01-03", "adults": 2, "children": 0, "room_names": ["Mint"]}
 BOOKED = {"success": True, "booking_data": {
@@ -26,6 +27,8 @@ class CreateBookingToolTest(unittest.TestCase):
                 patch.object(tasks, "deepseek_client") as client, \
                 patch.object(tasks, "create_booking", **create) as create_booking, \
                 patch.object(tasks, "send_whatsapp_message", side_effect=send_error) as send, \
+                patch.object(tasks, "BOOKING_NOTIFY_NUMBER", "999"), \
+                patch.object(utils, "send_whatsapp_message", side_effect=send_error) as self.notify, \
                 patch.object(tasks.process_ai_message, "delay"):
             client.messages.create.return_value = SimpleNamespace(content=[block])
             tasks.process_webhook.run(PAYLOAD)
@@ -38,11 +41,17 @@ class CreateBookingToolTest(unittest.TestCase):
         self.assertEqual((kwargs["booked_by_user_id"], kwargs["guest_name"], kwargs["contact_number"]), (7, "Ann", "123"))
         self.assertIn("9F2C41AB", text)
         self.assertEqual(saved, BOOKED)
+        self.notify.assert_called_once()
+        payload = self.notify.call_args.args[0]
+        self.assertEqual((payload["to"], payload["template"]["name"]), ("999", "dawa_new_room_booking"))
+        self.assertEqual([p["text"] for p in payload["template"]["components"][0]["parameters"]],
+                         ["Ann", "123", "2030-01-01", "2030-01-03", "2", "0", "Mint"])
 
     def test_rejected(self):
         _, text, saved = self.run_tool(return_value={"success": False, "reason": "Already booked: Mint."})
         self.assertIn("Already booked: Mint.", text)
         self.assertFalse(saved["success"])
+        self.notify.assert_not_called()
 
     def test_crash_still_replies(self):
         _, text, saved = self.run_tool(side_effect=RuntimeError("db down"))

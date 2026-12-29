@@ -1,5 +1,6 @@
 import json
 import mimetypes
+import re
 from typing import Any, Dict
 import logging
 import os
@@ -21,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from utils import (send_whatsapp_message, is_inbound_message_event, extract_message_fields)
 from message_ids import add_message_id
 from users_db import (store_user, store_message, get_all_users, turn_on_auto_bot, turn_off_auto_bot, check_auto_bot_status,
-                      check_if_last_message_within_timeframe, get_message_history, clear_message_history)
+                      check_if_last_message_within_timeframe, get_message_history, clear_message_history, get_total_unread_message_count)
 from db_templates import get_all_templates
 from tasks import process_webhook
 
@@ -595,6 +596,17 @@ async def send_template_message_endpoint(request: Request):
             detail="wp_number, template_name, and template_language are required."
         )
 
+    # Remove common formatting characters.
+    wp_number = re.sub(r"[\s().-]", "", wp_number)
+
+    wp_number = wp_number.replace("+","")
+
+    if not re.fullmatch(r"\+?[1-9][0-9]{1,14}", wp_number):
+        raise HTTPException(
+            status_code=response.get("status_code", 500),
+            detail=response.get("response", "Failed to send template message.")
+        )
+
     # Construct the payload for the WhatsApp Cloud API
     payload = {
         "messaging_product": "whatsapp",
@@ -643,3 +655,9 @@ async def send_template_message_endpoint(request: Request):
         "message": "Template message sent successfully.",
         "response": response
     }
+
+## Get total_unread_messages
+@app.get("/total_unread_messages")
+async def total_unread_messages_count(request: Request):
+    total_counts = get_total_unread_message_count()
+    return total_counts

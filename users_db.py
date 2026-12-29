@@ -340,3 +340,20 @@ def check_if_last_message_within_timeframe(wp_number, timeframe_minutes):
     
     # Explanation: The total_seconds() method returns the total number of seconds in the time difference. We compare this to the specified timeframe in seconds (timeframe_minutes * 60) to determine if the last message was sent within the given timeframe.
     return time_difference.total_seconds() <= (timeframe_minutes * 60)
+
+
+# Count total unread messages for all users
+def get_total_unread_message_count() -> int:
+    result = next(
+        DawaWpUser.objects.aggregate([
+            {
+                "$group": {
+                    "_id": None,
+                    "total": {"$sum": "$unread_message_count"}
+                }
+            }
+        ]),
+        None
+    )
+
+    return int(result["total"]) if result else 0

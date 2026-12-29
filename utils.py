@@ -374,3 +374,26 @@ def get_available_rooms_message(result: dict) -> str:
             lines.append(f"Price per night: {room['price_per_night']}")
     lines += ["", "Which room(s) would you like to book?"]
     return "\n".join(lines)
+
+
+def send_dawa_booking_notification(recipient_whatsapp, user_name, user_whatsapp, check_in_date, check_out_date,
+                                   adults, children, rooms: list, headers: dict, url: str):
+    """Send the dawa_new_room_booking template message to recipient_whatsapp"""
+    # Order matches the template: {{1}} guest name, {{2}} contact number, {{3}} check-in, {{4}} check-out,
+    # {{5}} adults, {{6}} children, {{7}} rooms
+    values = [user_name, user_whatsapp, check_in_date, check_out_date, adults, children, ", ".join(rooms)]
+    payload = {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": recipient_whatsapp,
+        "type": "template",
+        "template": {
+            "name": "dawa_booking_notification",
+            "language": {"code": "en"},
+            "components": [{
+                "type": "body",
+                "parameters": [{"type": "text", "text": str(value)} for value in values]
+            }]
+        }
+    }
+    return send_whatsapp_message(payload, headers, url)
