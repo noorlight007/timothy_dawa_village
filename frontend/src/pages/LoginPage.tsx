@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { Logo } from "../components/Logo";
 
 export function LoginPage() {
   const { user, loading, login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -28,63 +31,54 @@ export function LoginPage() {
     }
   };
 
+  const inputClass =
+    "w-full rounded-lg border border-[var(--color-border)] bg-white px-3.5 py-3 text-base sm:text-sm text-[var(--color-ink)] focus:border-[var(--color-brand)] focus:outline-none focus:ring-3 focus:ring-[var(--color-brand)]/15";
+
   return (
-    <div className="grid min-h-screen lg:grid-cols-12 bg-[var(--color-canvas)]">
-      {/* Editorial botanical panel */}
-      <div className="relative hidden lg:col-span-6 lg:flex flex-col justify-between bg-[var(--color-brand)] p-12 text-white overflow-hidden">
-        <div
-          className="absolute inset-0 opacity-45 bg-cover bg-center"
-          style={{ backgroundImage: "url('/static/villa_pictures/a1.webp')" }}
-          aria-hidden="true"
+    <div className="flex min-h-dvh flex-col bg-[var(--color-canvas)] lg:grid lg:grid-cols-2 lg:p-4">
+      <div className="relative h-52 shrink-0 overflow-hidden bg-[var(--color-brand)] text-white sm:h-64 lg:h-auto lg:rounded-2xl">
+        <img
+          src="/images/login-villa.webp"
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover object-[50%_30%] lg:object-top"
         />
         <div
-          className="absolute inset-0 bg-gradient-to-t from-[var(--color-brand)]/90 via-[var(--color-brand)]/55 to-[var(--color-brand)]/65"
+          className="absolute inset-0 bg-gradient-to-t from-[#07150f]/95 via-[#07150f]/50 to-[#07150f]/30"
           aria-hidden="true"
         />
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/15 font-display text-xl font-medium backdrop-blur-sm">
-            D
+        <div className="relative flex h-full flex-col justify-between p-6 lg:p-10">
+          <div className="flex items-center gap-3">
+            <Logo className="h-11 w-11" />
+            <span className="font-display text-2xl font-medium">Dawa Village</span>
           </div>
-          <span className="font-display text-2xl font-medium">Dawa Village</span>
-        </div>
-
-        <div className="relative z-10 max-w-md space-y-4">
-          <h1 className="font-display text-4xl font-normal leading-tight">
-            Villa operations and WhatsApp booking concierge in one place.
-          </h1>
-          <p className="text-sm leading-relaxed text-white/80">
-            Manage suites, toggle availability between open and paused, oversee guest bookings,
-            and keep the AI concierge synchronized with your latest villa details.
-          </p>
-        </div>
-
-        <div className="relative z-10 text-xs text-white/65">
-          Komamboga Rd, Kampala, Uganda · Africa/Kampala
+          <div className="hidden max-w-md lg:block">
+            <p className="font-display text-4xl leading-tight text-balance">
+              Everything your guests need, in one calm place.
+            </p>
+            <p className="mt-4 text-sm leading-relaxed text-white/85">
+              Rooms, bookings and WhatsApp chats for the Dawa Village team.
+            </p>
+            <p className="mt-8 text-xs text-white/75">Komamboga Rd, Kampala, Uganda</p>
+          </div>
         </div>
       </div>
 
-      {/* Sign in form */}
-      <div className="flex items-center justify-center p-6 lg:col-span-6">
+      <main className="flex flex-1 items-center justify-center px-6 py-10">
         <div className="w-full max-w-sm">
-          <div className="mb-8">
-            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--color-brand)] font-display text-xl font-medium text-white lg:hidden">
-              D
-            </div>
-            <h1 className="font-display text-3xl font-medium text-[var(--color-ink)]">Sign in</h1>
-            <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
-              Enter your owner or admin credentials to open the dashboard.
-            </p>
-          </div>
+          <h1 className="font-display text-4xl font-medium text-[var(--color-ink)]">Welcome back</h1>
+          <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
+            Sign in with your owner or admin account.
+          </p>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
             {error && (
-              <div className="rounded-lg bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--color-danger)]">
+              <div role="alert" className="rounded-lg bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--color-danger)]">
                 {error}
               </div>
             )}
 
             <div>
-              <label htmlFor="login-email" className="block text-sm font-medium text-[var(--color-ink)]">
+              <label htmlFor="login-email" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">
                 Email address
               </label>
               <input
@@ -96,45 +90,54 @@ export function LoginPage() {
                 autoFocus
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="owner@dawavillage.com"
-                className="mt-1.5 w-full rounded-lg border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm text-[var(--color-ink)] focus:border-[var(--color-brand)] focus:outline-none"
+                placeholder="name@example.com"
+                className={inputClass}
               />
             </div>
 
             <div>
-              <label htmlFor="login-password" className="block text-sm font-medium text-[var(--color-ink)]">
+              <label htmlFor="login-password" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">
                 Password
               </label>
-              <input
-                id="login-password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="mt-1.5 w-full rounded-lg border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm text-[var(--color-ink)] focus:border-[var(--color-brand)] focus:outline-none"
-              />
+              <div className="relative">
+                <input
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={`${inputClass} pr-12`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="mt-2 w-full rounded-lg bg-[var(--color-brand)] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[var(--color-brand-hover)] disabled:opacity-60"
+              className="w-full rounded-lg bg-[var(--color-brand)] px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-[var(--color-brand-hover)] disabled:opacity-60"
             >
               {submitting ? "Signing in..." : "Sign in"}
             </button>
           </form>
 
           <p className="mt-8 text-xs text-[var(--color-ink-muted)]">
-            Looking for the OpenAPI reference?{" "}
+            Developers:{" "}
             <a href="/api/docs/" target="_blank" rel="noreferrer" className="font-medium text-[var(--color-brand)] underline">
-              Open Swagger docs
+              Open the API docs
             </a>
           </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

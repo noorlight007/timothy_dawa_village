@@ -21,6 +21,7 @@ import {
 import { apiRequest } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import type { UnreadCounts } from "../types";
+import { Logo } from "./Logo";
 import { RoleBadge } from "./StatusBadge";
 
 const NAV_ITEMS = [
@@ -63,9 +64,7 @@ export function Layout() {
     <div className="flex h-full flex-col bg-white border-r border-[var(--color-border)]">
       <div className="flex items-center justify-between px-5 py-6 border-b border-[var(--color-border)]">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-brand)] text-white font-display text-lg font-medium">
-            D
-          </div>
+          <Logo className="h-9 w-9" />
           <div>
             <div className="font-display text-lg font-medium leading-tight text-[var(--color-ink)]">
               Dawa Village
