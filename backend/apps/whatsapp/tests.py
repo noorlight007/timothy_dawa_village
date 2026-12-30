@@ -560,3 +560,61 @@ class WhatsAppBotAndWebhookTests(APITestCase):
         ):
             self.assertNotIn("**", formatted)
             self.assertLessEqual(len(formatted), 1550)
+
+    def test_auto_reply_reactivates_only_after_3600s_since_last_admin_message(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        def make_payload(msg_id: str, sender: str, text: str) -> dict:
+            return {
+                "entry": [{
+                    "changes": [{
+                        "value": {
+                            "contacts": [{"wa_id": sender, "profile": {"name": "Guest"}}],
+                            "messages": [{"id": msg_id, "from": sender, "type": "text", "text": {"body": text}}],
+                        }
+                    }]
+                }]
+            }
+
+        # 1. Auto-bot OFF with NO admin message -> stays OFF
+        u_no_admin = WhatsAppUser.objects.create(wp_number="256700001001", auto_bot_reply=False)
+        with patch("apps.whatsapp.views.process_webhook.delay") as mock_delay:
+            resp = self.client.post("/webhook", make_payload("m_no_admin", u_no_admin.wp_number, "hello"), format="json")
+            self.assertEqual(resp.status_code, 200)
+            mock_delay.assert_not_called()
+        u_no_admin.refresh_from_db()
+        self.assertFalse(u_no_admin.auto_bot_reply)
+
+        # 2. Auto-bot OFF with last admin message 3500s ago (< 3600s) -> stays OFF
+        u_recent = WhatsAppUser.objects.create(wp_number="256700001002", auto_bot_reply=False)
+        admin_recent = WhatsAppMessage.objects.create(user=u_recent, role="admin", content="I'll check for you")
+        WhatsAppMessage.objects.filter(pk=admin_recent.pk).update(created_at=timezone.now() - timedelta(seconds=3500))
+        with patch("apps.whatsapp.views.process_webhook.delay") as mock_delay:
+            resp = self.client.post("/webhook", make_payload("m_recent", u_recent.wp_number, "any update?"), format="json")
+            self.assertEqual(resp.status_code, 200)
+            mock_delay.assert_not_called()
+        u_recent.refresh_from_db()
+        self.assertFalse(u_recent.auto_bot_reply)
+
+        # 3. Auto-bot OFF with last admin message 3605s ago (>= 3600s) -> turns ON and replies
+        u_expired = WhatsAppUser.objects.create(wp_number="256700001003", auto_bot_reply=False)
+        admin_old = WhatsAppMessage.objects.create(user=u_expired, role="admin", content="Earlier reply")
+        WhatsAppMessage.objects.filter(pk=admin_old.pk).update(created_at=timezone.now() - timedelta(seconds=3605))
+        with patch("apps.whatsapp.views.process_webhook.delay") as mock_delay:
+            resp = self.client.post("/webhook", make_payload("m_expired", u_expired.wp_number, "hi again"), format="json")
+            self.assertEqual(resp.status_code, 200)
+            mock_delay.assert_called_once()
+        u_expired.refresh_from_db()
+        self.assertTrue(u_expired.auto_bot_reply)
+
+        # 4. Auto-bot OFF with one old admin message (>3600s) and one recent admin message (<3600s) -> stays OFF
+        admin_newer = WhatsAppMessage.objects.create(user=u_expired, role="admin", content="Back again")
+        WhatsAppUser.objects.filter(pk=u_expired.pk).update(auto_bot_reply=False)
+        WhatsAppMessage.objects.filter(pk=admin_newer.pk).update(created_at=timezone.now() - timedelta(seconds=120))
+        with patch("apps.whatsapp.views.process_webhook.delay") as mock_delay:
+            resp = self.client.post("/webhook", make_payload("m_mixed", u_expired.wp_number, "hello?"), format="json")
+            self.assertEqual(resp.status_code, 200)
+            mock_delay.assert_not_called()
+        u_expired.refresh_from_db()
+        self.assertFalse(u_expired.auto_bot_reply)

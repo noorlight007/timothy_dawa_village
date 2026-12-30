@@ -52,6 +52,7 @@ from .services.repository import (
     get_total_unread_messages,
     mark_all_contacts_read,
     mark_contact_read,
+    maybe_reactivate_auto_bot,
     reset_contact_conversation,
     store_message,
     store_user,
@@ -157,8 +158,12 @@ class WebhookView(APIView):
                             except Exception as exc:
                                 logger.warning("Failed to download WhatsApp media %s: %s", media_id, exc)
 
-                        user = store_user(wp_name=profile_name, wp_number=sender)
-                        store_message(wp_number=sender, role="user", content=text_body or "")
+                        store_user(wp_name=profile_name, wp_number=sender)
+                        user = store_message(wp_number=sender, role="user", content=text_body or "")
+                        if not user:
+                            continue
+
+                        user = maybe_reactivate_auto_bot(user)
 
                         if user.auto_bot_reply:
                             single_msg_payload = {

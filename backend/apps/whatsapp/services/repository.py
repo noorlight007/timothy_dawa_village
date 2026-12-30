@@ -89,6 +89,9 @@ def store_message(
     return user
 
 
+AUTO_BOT_REACTIVATE_SECONDS = 3600
+
+
 def turn_on_auto_bot(wp_number: str) -> WhatsAppUser | None:
     user = WhatsAppUser.objects.filter(wp_number=str(wp_number)).first()
     if not user:
@@ -96,6 +99,34 @@ def turn_on_auto_bot(wp_number: str) -> WhatsAppUser | None:
     user.auto_bot_reply = True
     user.save(update_fields=["auto_bot_reply", "updated_at"])
     bump_cache_version("whatsapp")
+    return user
+
+
+def maybe_reactivate_auto_bot(
+    user: WhatsAppUser,
+    timeout_seconds: int = AUTO_BOT_REACTIVATE_SECONDS,
+) -> WhatsAppUser:
+    """
+    On an inbound message, automatically turn `auto_bot_reply` back ON (without
+    any Celery task) if it is currently OFF and the latest admin message was sent
+    at least `timeout_seconds` (3600s / 1 hour) ago.
+    """
+    if user.auto_bot_reply:
+        return user
+
+    last_admin_at = (
+        WhatsAppMessage.objects.filter(user=user, role="admin")
+        .order_by("-created_at", "-id")
+        .values_list("created_at", flat=True)
+        .first()
+    )
+    if not last_admin_at:
+        return user
+
+    if (timezone.now() - last_admin_at) >= timedelta(seconds=timeout_seconds):
+        user.auto_bot_reply = True
+        user.save(update_fields=["auto_bot_reply", "updated_at"])
+        bump_cache_version("whatsapp")
     return user
 
 
