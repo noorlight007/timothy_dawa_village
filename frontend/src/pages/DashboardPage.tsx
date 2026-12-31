@@ -39,7 +39,7 @@ export function DashboardPage() {
             to="/reports"
             className="rounded-lg border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-surface-muted)]"
           >
-            Reports & income
+            Analytics & income
           </Link>
           <Link
             to="/rooms"

@@ -236,6 +236,11 @@ BOOKING_NOTIFY_TEMPLATE_NAME = os.getenv(
     "BOOKING_NOTIFY_TEMPLATE_NAME",
     "dawa_booking_notification",
 ).strip()
+ADMIN_CONNECT_NOTIFY_NUMBER = os.getenv("ADMIN_CONNECT_NOTIFY_NUMBER", "").strip()
+ADMIN_CONNECT_NOTIFY_TEMPLATE_NAME = os.getenv(
+    "ADMIN_CONNECT_NOTIFY_TEMPLATE_NAME",
+    "dawa_admin_connect_notification",
+).strip()
 
 # Production security hardening when DEBUG is False
 if not DEBUG:

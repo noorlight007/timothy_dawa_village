@@ -618,3 +618,128 @@ class WhatsAppBotAndWebhookTests(APITestCase):
             mock_delay.assert_not_called()
         u_expired.refresh_from_db()
         self.assertFalse(u_expired.auto_bot_reply)
+
+    @override_settings(
+        BOOKING_NOTIFY_NUMBER="+8801301807991, +12568881990, +8801301807991, invalid-num",
+        BOOKING_NOTIFY_TEMPLATE_NAME="dawa_booking_notification",
+        ADMIN_CONNECT_NOTIFY_NUMBER="",
+        ADMIN_CONNECT_NOTIFY_TEMPLATE_NAME="dawa_admin_connect_notification",
+    )
+    def test_multi_admin_booking_and_admin_connect_notifications(self):
+        # 1. parse_whatsapp_numbers deduplicates and skips invalid entries
+        self.assertEqual(
+            whatsapp_api.parse_whatsapp_numbers("+8801301807991, +12568881990, +8801301807991, invalid"),
+            ["8801301807991", "12568881990"],
+        )
+
+        # 2. create_booking notifies BOTH admins even if the first raises an exception
+        store = {}
+        booking_block = SimpleNamespace(
+            type="tool_use",
+            id="t_book",
+            name="create_booking",
+            input={
+                "name": "Ann",
+                "check_in": "2030-01-01",
+                "nights": 2,
+                "adults": 2,
+                "children": 0,
+                "room_names": ["Mint"],
+            },
+        )
+        fake_client = SimpleNamespace(
+            messages=SimpleNamespace(create=lambda **_: SimpleNamespace(content=[booking_block]))
+        )
+        booking_sent = []
+
+        def fake_booking_send(p, h=None, u=None):
+            booking_sent.append(p)
+            if p["to"] == "8801301807991":
+                raise RuntimeError("transient error")
+            return {"success": True}
+
+        with patch.object(tasks, "get_data", lambda s: store.get(s, {})), \
+                patch.object(tasks, "set_data", store.__setitem__), \
+                patch.object(tasks, "get_deepseek_client", return_value=fake_client), \
+                patch.object(tasks, "create_booking", return_value=BOOKED), \
+                patch.object(tasks, "send_whatsapp_message", return_value={"success": True}), \
+                patch.object(whatsapp_api, "send_whatsapp_message", side_effect=fake_booking_send), \
+                patch.object(tasks.process_ai_message, "delay"):
+            tasks.process_webhook.run(PAYLOAD)
+
+        self.assertEqual([p["to"] for p in booking_sent], ["8801301807991", "12568881990"])
+        self.assertEqual(booking_sent[1]["template"]["name"], "dawa_booking_notification")
+        self.assertEqual(booking_sent[1]["template"]["language"]["code"], "en")
+
+        # 3. transfer_to_human sends dawa_admin_connect_notification to BOTH admins with named params
+        WhatsAppUser.objects.update_or_create(
+            wp_number="123",
+            defaults={"wp_name": "Stored Guest", "auto_bot_reply": True},
+        )
+        transfer_block = SimpleNamespace(type="tool_use", id="t_xfer", name="transfer_to_human", input={})
+        fake_xfer_client = SimpleNamespace(
+            messages=SimpleNamespace(create=lambda **_: SimpleNamespace(content=[transfer_block]))
+        )
+        connect_sent = []
+        payload_no_profile = {
+            "entry": [{
+                "changes": [{
+                    "value": {
+                        "messages": [{"from": "123", "type": "text", "text": {"body": "Talk to admin"}}],
+                    }
+                }]
+            }]
+        }
+        with patch.object(tasks, "get_data", lambda s: store.get(s, {})), \
+                patch.object(tasks, "set_data", store.__setitem__), \
+                patch.object(tasks, "get_deepseek_client", return_value=fake_xfer_client), \
+                patch.object(tasks, "send_whatsapp_message", return_value={"success": True}), \
+                patch.object(
+                    whatsapp_api,
+                    "send_whatsapp_message",
+                    side_effect=lambda p, h=None, u=None: connect_sent.append(p) or {"success": True},
+                ), \
+                patch.object(tasks.process_ai_message, "delay"):
+            tasks.process_webhook.run(payload_no_profile)
+
+        self.assertEqual([p["to"] for p in connect_sent], ["8801301807991", "12568881990"])
+        for p in connect_sent:
+            self.assertEqual(p["template"]["name"], "dawa_admin_connect_notification")
+            self.assertEqual(p["template"]["language"]["code"], "en")
+            self.assertEqual(
+                p["template"]["components"][0]["parameters"],
+                [
+                    {"type": "text", "parameter_name": "profile_name", "text": "Stored Guest"},
+                    {"type": "text", "parameter_name": "whatsapp_number", "text": "123"},
+                ],
+            )
+        self.assertFalse(WhatsAppUser.objects.get(wp_number="123").auto_bot_reply)
+
+        # 4. Parameter-format error (#132012) retries once with positional params; #132001 does NOT retry
+        fallback_calls = []
+
+        def fake_mismatch(p, h=None, u=None):
+            fallback_calls.append(p)
+            if len(fallback_calls) == 1:
+                return {"success": False, "status_code": 400, "response": '{"error":{"code":132012,"message":"Parameter format does not match"}}'}
+            return {"success": True}
+
+        with patch.object(whatsapp_api, "send_whatsapp_message", side_effect=fake_mismatch):
+            res = whatsapp_api.send_dawa_admin_connect_notification("8801301807991", "Roni", "8801771551708")
+        self.assertTrue(res["success"])
+        self.assertEqual(len(fallback_calls), 2)
+        self.assertNotIn("parameter_name", fallback_calls[1]["template"]["components"][0]["parameters"][0])
+        self.assertEqual(
+            [p["text"] for p in fallback_calls[1]["template"]["components"][0]["parameters"]],
+            ["Roni", "8801771551708"],
+        )
+
+        not_found_calls = []
+        with patch.object(
+            whatsapp_api,
+            "send_whatsapp_message",
+            side_effect=lambda p, h=None, u=None: not_found_calls.append(p) or {"success": False, "status_code": 404, "response": '{"error":{"code":132001}}'},
+        ):
+            res_nf = whatsapp_api.send_dawa_admin_connect_notification("8801301807991", "Roni", "8801771551708")
+        self.assertFalse(res_nf["success"])
+        self.assertEqual(len(not_found_calls), 1)

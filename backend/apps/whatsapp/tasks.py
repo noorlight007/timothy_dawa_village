@@ -22,6 +22,7 @@ from apps.whatsapp.services.ai_agent import (
     serialize_content_blocks,
 )
 from apps.rooms.models import Room
+from apps.whatsapp.models import WhatsAppUser
 from apps.whatsapp.services.carousel import (
     available_rooms_image_payload,
     room_images_payloads,
@@ -35,6 +36,8 @@ from apps.whatsapp.services.whatsapp_api import (
     get_booking_message,
     get_cancellation_message,
     get_update_message,
+    parse_whatsapp_numbers,
+    send_dawa_admin_connect_notification,
     send_dawa_booking_notification,
     send_whatsapp_message,
     whatsapp_auth_headers,
@@ -208,24 +211,29 @@ def process_webhook(self, payload: dict):
 
                     _send_text_and_record(sender, get_booking_message(result), headers, url)
 
-                    notify_number = getattr(settings, "BOOKING_NOTIFY_NUMBER", "").strip()
-                    if result.get("success") and notify_number:
+                    notify_numbers = parse_whatsapp_numbers(getattr(settings, "BOOKING_NOTIFY_NUMBER", ""))
+                    if result.get("success") and notify_numbers:
                         booking = result["booking_data"]
-                        try:
-                            send_dawa_booking_notification(
-                                notify_number,
-                                booking["guest_name"],
-                                booking["contact_number"],
-                                booking["check_in"],
-                                booking["check_out"],
-                                booking["adults"],
-                                booking["children"],
-                                booking["room_names"],
-                                headers,
-                                url,
-                            )
-                        except Exception as exc:
-                            logger.exception("Sending WhatsApp booking notification failed: %s", exc)
+                        for notify_num in notify_numbers:
+                            try:
+                                send_dawa_booking_notification(
+                                    notify_num,
+                                    booking["guest_name"],
+                                    booking["contact_number"],
+                                    booking["check_in"],
+                                    booking["check_out"],
+                                    booking["adults"],
+                                    booking["children"],
+                                    booking["room_names"],
+                                    headers,
+                                    url,
+                                )
+                            except Exception as exc:
+                                logger.exception(
+                                    "Sending WhatsApp booking notification to %s failed: %s",
+                                    notify_num,
+                                    exc,
+                                )
                     elif result.get("success"):
                         logger.info("BOOKING_NOTIFY_NUMBER is not set; skipping WhatsApp booking notification.")
 
@@ -386,6 +394,43 @@ def process_webhook(self, payload: dict):
                     else:
                         msg_body = "Sorry, we couldn't connect you right now. Please try again in a moment."
                     _send_text_and_record(sender, msg_body, headers, url)
+
+                    if result["success"]:
+                        notify_raw = (
+                            getattr(settings, "ADMIN_CONNECT_NOTIFY_NUMBER", "").strip()
+                            or getattr(settings, "BOOKING_NOTIFY_NUMBER", "").strip()
+                        )
+                        notify_numbers = parse_whatsapp_numbers(notify_raw)
+                        if notify_numbers:
+                            display_name = (profile_name or "").strip()
+                            if not display_name:
+                                try:
+                                    wp_user = WhatsAppUser.objects.filter(wp_number=sender).only("wp_name").first()
+                                    display_name = (wp_user.wp_name or "").strip() if wp_user else ""
+                                except Exception:
+                                    display_name = ""
+                            display_name = display_name or sender
+                            for notify_num in notify_numbers:
+                                try:
+                                    send_dawa_admin_connect_notification(
+                                        notify_num,
+                                        display_name,
+                                        sender,
+                                        headers,
+                                        url,
+                                    )
+                                except Exception as exc:
+                                    logger.exception(
+                                        "Sending WhatsApp admin connect notification to %s failed: %s",
+                                        notify_num,
+                                        exc,
+                                    )
+                        else:
+                            logger.info(
+                                "ADMIN_CONNECT_NOTIFY_NUMBER/BOOKING_NOTIFY_NUMBER is not set; "
+                                "skipping admin connect notification."
+                            )
+
                     message_sent_already = True
 
                 elif block.name == "show_gallery":

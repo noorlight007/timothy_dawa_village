@@ -64,13 +64,13 @@ export function ReportsPage() {
   };
 
   if (isLoading) {
-    return <div className="py-12 text-sm text-[var(--color-ink-muted)]">Loading analytics & reports...</div>;
+    return <div className="py-12 text-sm text-[var(--color-ink-muted)]">Loading analytics...</div>;
   }
 
   if (error || !data) {
     return (
       <div className="rounded-xl border border-[var(--color-danger-soft)] bg-white p-6 text-sm text-[var(--color-danger)]">
-        Failed to load reports. Please refresh the page.
+        Failed to load analytics. Please refresh the page.
       </div>
     );
   }
@@ -87,16 +87,16 @@ export function ReportsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4 print:hidden">
         <div>
           <h1 className="font-display text-3xl sm:text-4xl font-medium text-[var(--color-ink)]">
-            Reports & income
+            Analytics & income
           </h1>
           <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
-            Track revenue, occupancy, booking channels, and export ready-to-share reports.
+            Track revenue, occupancy, booking channels, and export ready-to-share analytics.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <select
-            aria-label="Report period"
+            aria-label="Analytics period"
             value={days}
             onChange={(e) => setDays(e.target.value)}
             className="rounded-lg border border-[var(--color-border)] bg-white px-3.5 py-2 text-sm font-medium text-[var(--color-ink)] focus:border-[var(--color-brand)] focus:outline-none"
