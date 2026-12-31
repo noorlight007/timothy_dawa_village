@@ -30,7 +30,7 @@ const NAV_ITEMS = [
   { to: "/bookings", label: "Bookings", icon: CalendarCheck2 },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
   { to: "/notifications", label: "Notifications", icon: Bell },
-  { to: "/reports", label: "Reports", icon: BarChart3 },
+  { to: "/reports", label: "Analytics", icon: BarChart3 },
   { to: "/whatsapp", label: "Chats", icon: MessageCircle },
   { to: "/templates", label: "Templates", icon: FileText },
   { to: "/hotel-info", label: "Hotel info", icon: Building2 },

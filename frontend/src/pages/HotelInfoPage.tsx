@@ -2,7 +2,16 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { apiRequest } from "../api/client";
-import type { HotelProfile } from "../types";
+import type { HotelProfile, WhatsAppConfig } from "../types";
+
+/** Mirrors the API rule: 2-15 digits with country code, stored as +<digits>. Null when invalid. */
+function normalizeWhatsAppNumber(raw: string): string | null {
+  const digits = raw.replace(/[\s\-.()+]/g, "");
+  return /^[1-9]\d{1,14}$/.test(digits) ? `+${digits}` : null;
+}
+
+const invalidNumberMessage = (raw: string) =>
+  `"${raw}" is not a valid WhatsApp number. Include the country code, e.g. +256700123456.`;
 
 export function HotelInfoPage() {
   const queryClient = useQueryClient();
@@ -11,12 +20,21 @@ export function HotelInfoPage() {
     queryFn: () => apiRequest<HotelProfile>("/api/v1/hotel/"),
   });
 
+  // Numbers that receive alerts right now, including the server fallback when none are saved.
+  const { data: config } = useQuery({
+    queryKey: ["whatsapp-config"],
+    queryFn: () => apiRequest<WhatsAppConfig>("/api/v1/whatsapp/config/"),
+  });
+
   const [villaName, setVillaName] = useState("");
   const [address, setAddress] = useState("");
   const [googleLocation, setGoogleLocation] = useState("");
   const [osmLocation, setOsmLocation] = useState("");
   const [openingHours, setOpeningHours] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [adminNotifyNumbers, setAdminNotifyNumbers] = useState<string[]>([]);
+  const [newNotifyNumber, setNewNotifyNumber] = useState("");
+  const [notifyError, setNotifyError] = useState("");
   const [about, setAbout] = useState("");
   const [socialLinks, setSocialLinks] = useState<string[]>([]);
   const [newLink, setNewLink] = useState("");
@@ -31,12 +49,13 @@ export function HotelInfoPage() {
     setOsmLocation(data.openstreetmap_location);
     setOpeningHours(data.opening_hours);
     setWhatsappNumber(data.whatsapp_business_number ?? "+256 200 904000");
+    setAdminNotifyNumbers(data.admin_notification_numbers ?? []);
     setAbout(data.about);
     setSocialLinks(data.social_links ?? []);
   }, [data]);
 
   const saveMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (notifyNumbers: string[]) =>
       apiRequest<HotelProfile>("/api/v1/hotel/", {
         method: "PATCH",
         body: JSON.stringify({
@@ -46,12 +65,14 @@ export function HotelInfoPage() {
           openstreetmap_location: osmLocation.trim(),
           opening_hours: openingHours.trim(),
           whatsapp_business_number: whatsappNumber.trim(),
+          admin_notification_numbers: notifyNumbers,
           about: about.trim(),
           social_links: socialLinks.map((s) => s.trim()).filter(Boolean),
         }),
       }),
     onSuccess: (updated) => {
       queryClient.setQueryData(["hotel-profile"], updated);
+      queryClient.invalidateQueries({ queryKey: ["whatsapp-config"] });
       setError("");
       setSavedNotice(true);
       setTimeout(() => setSavedNotice(false), 3000);
@@ -62,6 +83,19 @@ export function HotelInfoPage() {
     },
   });
 
+  const addNotifyNumber = () => {
+    const trimmed = newNotifyNumber.trim();
+    if (!trimmed) return;
+    const normalized = normalizeWhatsAppNumber(trimmed);
+    if (!normalized) {
+      setNotifyError(invalidNumberMessage(trimmed));
+      return;
+    }
+    setAdminNotifyNumbers((prev) => (prev.includes(normalized) ? prev : [...prev, normalized]));
+    setNewNotifyNumber("");
+    setNotifyError("");
+  };
+
   const addLink = () => {
     const trimmed = newLink.trim();
     if (!trimmed) return;
@@ -71,7 +105,19 @@ export function HotelInfoPage() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    saveMutation.mutate();
+    // Include a number typed but not yet added, so saving never drops it silently.
+    const entries = [...adminNotifyNumbers, newNotifyNumber].map((s) => s.trim()).filter(Boolean);
+    const invalid = entries.find((entry) => !normalizeWhatsAppNumber(entry));
+    if (invalid) {
+      setNotifyError(invalidNumberMessage(invalid));
+      document.getElementById("new-notify-number")?.scrollIntoView({ block: "center" });
+      return;
+    }
+    setNotifyError("");
+    const numbers = [...new Set(entries.map((entry) => normalizeWhatsAppNumber(entry) as string))];
+    setAdminNotifyNumbers(numbers);
+    setNewNotifyNumber("");
+    saveMutation.mutate(numbers);
   };
 
   if (isLoading) {
@@ -143,6 +189,98 @@ export function HotelInfoPage() {
           <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
             Shown on the WhatsApp Inbox page and shared by the AI concierge.
           </p>
+        </div>
+
+        <div className="space-y-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-canvas)] p-4">
+          <div>
+            <label
+              htmlFor="new-notify-number"
+              className="block text-sm font-medium text-[var(--color-ink)]"
+            >
+              Admin WhatsApp notification numbers
+            </label>
+            <p className="mt-0.5 text-xs text-[var(--color-ink-muted)]">
+              All numbers here receive WhatsApp template alerts for new bookings and admin-connect requests.
+            </p>
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              id="new-notify-number"
+              type="tel"
+              maxLength={32}
+              value={newNotifyNumber}
+              onChange={(e) => {
+                setNewNotifyNumber(e.target.value);
+                setNotifyError("");
+              }}
+              aria-invalid={Boolean(notifyError)}
+              aria-describedby={notifyError ? "notify-number-error" : undefined}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addNotifyNumber();
+                }
+              }}
+              placeholder="+256700123456"
+              className="min-w-0 flex-1 rounded-lg border border-[var(--color-border)] bg-white px-3.5 py-2 text-sm tabular-nums focus:border-[var(--color-brand)] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={addNotifyNumber}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface-muted)]"
+            >
+              <Plus className="h-4 w-4" />
+              Add number
+            </button>
+          </div>
+
+          {notifyError && (
+            <p id="notify-number-error" role="alert" className="text-xs text-[var(--color-danger)]">
+              {notifyError}
+            </p>
+          )}
+
+          {adminNotifyNumbers.length === 0 ? (
+            <p className="text-xs text-[var(--color-ink-muted)]">
+              {data?.admin_notification_numbers?.length
+                ? "All numbers removed. Save changes to use the server's default numbers, if any are set."
+                : config?.admin_notification_numbers?.length
+                  ? `No numbers saved. Alerts currently go to the server defaults: ${config.admin_notification_numbers.join(", ")}.`
+                  : "No numbers saved. Add one to start receiving WhatsApp alerts."}
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {adminNotifyNumbers.map((num, index) => (
+                <div key={index} className="flex items-center gap-2">
+                  <input
+                    type="tel"
+                    maxLength={32}
+                    aria-label={`Admin WhatsApp number ${index + 1}`}
+                    value={num}
+                    onChange={(e) => {
+                      const next = [...adminNotifyNumbers];
+                      next[index] = e.target.value;
+                      setAdminNotifyNumbers(next);
+                      setNotifyError("");
+                    }}
+                    className="flex-1 rounded-lg border border-[var(--color-border)] bg-white px-3 py-1.5 text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-brand)] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdminNotifyNumbers((prev) => prev.filter((_, i) => i !== index));
+                      setNotifyError("");
+                    }}
+                    aria-label={`Remove admin WhatsApp number ${index + 1}`}
+                    className="rounded-lg p-1.5 text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div>
@@ -226,7 +364,7 @@ export function HotelInfoPage() {
 
           <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
             {socialLinks.map((link, index) => (
-              <div key={`${index}-${link}`} className="flex items-center gap-2">
+              <div key={index} className="flex items-center gap-2">
                 <input
                   type="text"
                   aria-label={`Social link ${index + 1}`}

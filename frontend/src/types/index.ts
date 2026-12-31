@@ -21,6 +21,7 @@ export interface HotelProfile {
   openstreetmap_location: string;
   opening_hours: string;
   whatsapp_business_number: string;
+  admin_notification_numbers: string[];
   about: string;
   social_links: string[];
   updated_at: string;
@@ -122,6 +123,10 @@ export interface WhatsAppMessage {
 
 export interface WhatsAppConfig {
   business_number: string;
+  admin_notification_numbers: string[];
+  booking_notify_number_configured: boolean;
+  booking_notify_template_name: string;
+  admin_connect_notify_template_name: string;
   graph_version: string;
   webhook_url: string;
   credentials_configured: boolean;

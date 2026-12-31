@@ -56,26 +56,26 @@ export function ReportsPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${["dawa-village-report", `${days}d`, exportStatus, exportSource].filter(Boolean).join("-")}.csv`;
+      a.download = `${["dawa-village-analytics", `${days}d`, exportStatus, exportSource].filter(Boolean).join("-")}.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setExportError(err instanceof Error ? err.message : "Could not export CSV report.");
+      setExportError(err instanceof Error ? err.message : "Could not export analytics CSV.");
     } finally {
       setExporting(false);
     }
   };
 
   if (isLoading) {
-    return <div className="py-12 text-sm text-[var(--color-ink-muted)]">Loading analytics & reports...</div>;
+    return <div className="py-12 text-sm text-[var(--color-ink-muted)]">Loading analytics...</div>;
   }
 
   if (error || !data) {
     return (
       <div className="rounded-xl border border-[var(--color-danger-soft)] bg-white p-6 text-sm text-[var(--color-danger)]">
-        Failed to load reports. Please refresh the page.
+        Failed to load analytics. Please refresh the page.
       </div>
     );
   }
@@ -92,16 +92,16 @@ export function ReportsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4 print:hidden">
         <div>
           <h1 className="font-display text-3xl sm:text-4xl font-medium text-[var(--color-ink)]">
-            Reports & income
+            Analytics & income
           </h1>
           <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
-            Track revenue, occupancy, booking channels, and export ready-to-share reports.
+            Track revenue, occupancy, booking channels, and export ready-to-share analytics.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <select
-            aria-label="Report period"
+            aria-label="Analytics period"
             value={days}
             onChange={(e) => setDays(e.target.value)}
             className="rounded-lg border border-[var(--color-border)] bg-white px-3.5 py-2 text-sm font-medium text-[var(--color-ink)] focus:border-[var(--color-brand)] focus:outline-none"
@@ -158,7 +158,7 @@ export function ReportsPage() {
 
       {/* Print-only title */}
       <div className="hidden print:block border-b pb-3">
-        <h1 className="font-display text-2xl font-semibold">Dawa Village — Financial & Booking Report</h1>
+        <h1 className="font-display text-2xl font-semibold">Dawa Village — Financial & Booking Analytics</h1>
         <p className="text-sm text-[var(--color-ink-muted)]">
           Period: {data.range_label} {data.start_date ? `(${data.start_date} to ${data.end_date})` : `(up to ${data.end_date})`}
         </p>

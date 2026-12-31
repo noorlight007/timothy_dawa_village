@@ -43,6 +43,13 @@ function extractErrorMessage(data: unknown, fallback: string): string {
         parts.push(`${key}: ${value.join(", ")}`);
       } else if (typeof value === "string") {
         parts.push(`${key}: ${value}`);
+      } else if (value && typeof value === "object") {
+        // List fields report errors per item: { "0": ["This field may not be blank."] }
+        for (const [index, messages] of Object.entries(value)) {
+          const label = /^\d+$/.test(index) ? `item ${Number(index) + 1}` : index;
+          const text = Array.isArray(messages) ? messages.join(", ") : String(messages);
+          parts.push(`${key} (${label}): ${text}`);
+        }
       }
     }
     if (parts.length > 0) return parts.join(" · ");
