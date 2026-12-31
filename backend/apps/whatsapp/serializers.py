@@ -32,8 +32,10 @@ class WhatsAppUserSerializer(serializers.ModelSerializer):
 
 class WhatsAppConfigSerializer(serializers.Serializer):
     business_number = serializers.CharField()
+    admin_notification_numbers = serializers.ListField(child=serializers.CharField())
     booking_notify_number_configured = serializers.BooleanField()
     booking_notify_template_name = serializers.CharField()
+    admin_connect_notify_template_name = serializers.CharField()
     graph_version = serializers.CharField()
     webhook_url = serializers.CharField()
     credentials_configured = serializers.BooleanField()

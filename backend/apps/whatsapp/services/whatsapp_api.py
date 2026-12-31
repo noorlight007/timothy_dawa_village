@@ -51,6 +51,75 @@ def normalize_whatsapp_number(raw_number: str) -> str:
     return cleaned
 
 
+def parse_whatsapp_numbers(raw_numbers: str) -> list[str]:
+    """
+    Parse a comma-separated list of WhatsApp numbers into unique normalized E.164 digit strings.
+    Invalid entries are logged and skipped so one bad number does not block the rest.
+    """
+    if not raw_numbers:
+        return []
+    result: list[str] = []
+    seen: set[str] = set()
+    for part in str(raw_numbers).split(","):
+        candidate = part.strip()
+        if not candidate:
+            continue
+        try:
+            normalized = normalize_whatsapp_number(candidate)
+        except ValueError as exc:
+            logger.warning("Skipping invalid admin notification number '%s': %s", candidate, exc)
+            continue
+        if normalized not in seen:
+            seen.add(normalized)
+            result.append(normalized)
+    return result
+
+
+def get_admin_notification_numbers(event: str = "booking") -> list[str]:
+    """
+    Resolve unique normalized WhatsApp numbers to alert for booking or admin-connect events.
+    Reads HotelProfile.admin_notification_numbers (configured in Settings / Hotel info) first;
+    falls back to env vars only when the DB list is empty.
+    """
+    try:
+        from apps.hotel.models import HotelProfile
+
+        profile = HotelProfile.get_solo()
+        db_numbers = profile.admin_notification_numbers or []
+        if db_numbers:
+            parsed_db = parse_whatsapp_numbers(",".join(str(n) for n in db_numbers))
+            if parsed_db:
+                return parsed_db
+    except Exception as exc:
+        logger.warning("Could not load admin_notification_numbers from HotelProfile: %s", exc)
+
+    if event == "connect":
+        raw_env = (
+            getattr(settings, "ADMIN_CONNECT_NOTIFY_NUMBER", "").strip()
+            or getattr(settings, "BOOKING_NOTIFY_NUMBER", "").strip()
+        )
+    else:
+        raw_env = getattr(settings, "BOOKING_NOTIFY_NUMBER", "").strip()
+    return parse_whatsapp_numbers(raw_env)
+
+
+def _is_param_format_error(resp: dict) -> bool:
+    if not isinstance(resp, dict) or resp.get("success"):
+        return False
+    body = str(resp.get("response", ""))
+    return any(
+        marker in body
+        for marker in ('"code":132012', '"code": 132012', '"code":132000', '"code": 132000', "Parameter format", "parameter_name")
+    )
+
+
+def _safe_param_text(value) -> str:
+    if value is None:
+        return "-"
+    text = str(value).strip()
+    return text if text else "-"
+
+
 def send_dawa_booking_notification(
     recipient_whatsapp: str,
     user_name: str,
@@ -65,7 +134,7 @@ def send_dawa_booking_notification(
     template_name: str | None = None,
 ) -> dict:
     """
-    Send the WhatsApp booking notification template message to `recipient_whatsapp` (BOOKING_NOTIFY_NUMBER).
+    Send the WhatsApp booking notification template message to `recipient_whatsapp`.
     Parameters order matches Meta template:
     {{1}} guest name, {{2}} contact number, {{3}} check-in, {{4}} check-out,
     {{5}} adults, {{6}} children, {{7}} rooms.
@@ -96,12 +165,69 @@ def send_dawa_booking_notification(
             "components": [
                 {
                     "type": "body",
-                    "parameters": [{"type": "text", "text": str(value)} for value in values],
+                    "parameters": [{"type": "text", "text": _safe_param_text(value)} for value in values],
                 }
             ],
         },
     }
     return send_whatsapp_message(payload, headers, url)
+
+
+def send_dawa_admin_connect_notification(
+    recipient_whatsapp: str,
+    profile_name: str,
+    whatsapp_number: str,
+    headers: dict | None = None,
+    url: str | None = None,
+    template_name: str | None = None,
+    use_named_params: bool = True,
+) -> dict:
+    """
+    Send the WhatsApp 'connect to an admin' notification template to `recipient_whatsapp`.
+    Defaults to Meta named parameters (`profile_name`, `whatsapp_number`). If Meta rejects the
+    request strictly due to a parameter-format mismatch (132012/132000), retries once using
+    positional parameters (`{{1}}`, `{{2}}`) so no duplicate can be delivered.
+    """
+    normalized_recipient = normalize_whatsapp_number(recipient_whatsapp)
+    tpl_name = (
+        template_name
+        or getattr(settings, "ADMIN_CONNECT_NOTIFY_TEMPLATE_NAME", "")
+        or "dawa_admin_connect_notification"
+    )
+    safe_profile = _safe_param_text(profile_name)
+    safe_number = _safe_param_text(whatsapp_number)
+
+    def _build_payload(named: bool) -> dict:
+        if named:
+            params = [
+                {"type": "text", "parameter_name": "profile_name", "text": safe_profile},
+                {"type": "text", "parameter_name": "whatsapp_number", "text": safe_number},
+            ]
+        else:
+            params = [
+                {"type": "text", "text": safe_profile},
+                {"type": "text", "text": safe_number},
+            ]
+        return {
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": normalized_recipient,
+            "type": "template",
+            "template": {
+                "name": tpl_name,
+                "language": {"code": "en"},
+                "components": [{"type": "body", "parameters": params}],
+            },
+        }
+
+    resp = send_whatsapp_message(_build_payload(use_named_params), headers, url)
+    if use_named_params and _is_param_format_error(resp):
+        logger.warning(
+            "Template '%s' rejected named parameters; retrying with positional parameters.",
+            tpl_name,
+        )
+        return send_whatsapp_message(_build_payload(False), headers, url)
+    return resp
 
 
 def whatsapp_messages_url(version: str | None = None) -> str:

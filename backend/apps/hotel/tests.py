@@ -40,3 +40,40 @@ class HotelProfileTests(APITestCase):
     def test_reject_empty_social_link(self):
         resp = self.client.patch("/api/v1/hotel/", {"social_links": ["   "]}, format="json")
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_admin_notification_numbers_validation_dedupe_and_config_sync(self):
+        from apps.whatsapp.services.whatsapp_api import get_admin_notification_numbers
+
+        bad = self.client.patch(
+            "/api/v1/hotel/",
+            {"admin_notification_numbers": ["not-a-phone"]},
+            format="json",
+        )
+        self.assertEqual(bad.status_code, status.HTTP_400_BAD_REQUEST)
+
+        ok = self.client.patch(
+            "/api/v1/hotel/",
+            {"admin_notification_numbers": ["+880 1301-807991", "12568881990", "+8801301807991"]},
+            format="json",
+        )
+        self.assertEqual(ok.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            ok.data["admin_notification_numbers"],
+            ["+8801301807991", "+12568881990"],
+        )
+        self.assertEqual(
+            get_admin_notification_numbers("booking"),
+            ["8801301807991", "12568881990"],
+        )
+        self.assertEqual(
+            get_admin_notification_numbers("connect"),
+            ["8801301807991", "12568881990"],
+        )
+
+        cfg = self.client.get("/api/v1/whatsapp/config/")
+        self.assertEqual(cfg.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            cfg.data["admin_notification_numbers"],
+            ["+8801301807991", "+12568881990"],
+        )
+        self.assertTrue(cfg.data["booking_notify_number_configured"])
