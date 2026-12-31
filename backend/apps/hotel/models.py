@@ -53,6 +53,7 @@ class HotelProfile(models.Model):
         blank=True,
         default="+256 200 904000",
     )
+    admin_notification_numbers = models.JSONField(default=list, blank=True)
     about = models.TextField(blank=True, default=DEFAULT_ABOUT)
     social_links = models.JSONField(default=list)
     updated_at = models.DateTimeField(auto_now=True)

@@ -75,6 +75,34 @@ def parse_whatsapp_numbers(raw_numbers: str) -> list[str]:
     return result
 
 
+def get_admin_notification_numbers(event: str = "booking") -> list[str]:
+    """
+    Resolve unique normalized WhatsApp numbers to alert for booking or admin-connect events.
+    Reads HotelProfile.admin_notification_numbers (configured in Settings / Hotel info) first;
+    falls back to env vars only when the DB list is empty.
+    """
+    try:
+        from apps.hotel.models import HotelProfile
+
+        profile = HotelProfile.get_solo()
+        db_numbers = profile.admin_notification_numbers or []
+        if db_numbers:
+            parsed_db = parse_whatsapp_numbers(",".join(str(n) for n in db_numbers))
+            if parsed_db:
+                return parsed_db
+    except Exception as exc:
+        logger.warning("Could not load admin_notification_numbers from HotelProfile: %s", exc)
+
+    if event == "connect":
+        raw_env = (
+            getattr(settings, "ADMIN_CONNECT_NOTIFY_NUMBER", "").strip()
+            or getattr(settings, "BOOKING_NOTIFY_NUMBER", "").strip()
+        )
+    else:
+        raw_env = getattr(settings, "BOOKING_NOTIFY_NUMBER", "").strip()
+    return parse_whatsapp_numbers(raw_env)
+
+
 def _is_param_format_error(resp: dict) -> bool:
     if not isinstance(resp, dict) or resp.get("success"):
         return False

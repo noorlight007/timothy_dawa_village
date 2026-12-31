@@ -17,6 +17,8 @@ export function HotelInfoPage() {
   const [osmLocation, setOsmLocation] = useState("");
   const [openingHours, setOpeningHours] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [adminNotifyNumbers, setAdminNotifyNumbers] = useState<string[]>([]);
+  const [newNotifyNumber, setNewNotifyNumber] = useState("");
   const [about, setAbout] = useState("");
   const [socialLinks, setSocialLinks] = useState<string[]>([]);
   const [newLink, setNewLink] = useState("");
@@ -31,6 +33,7 @@ export function HotelInfoPage() {
     setOsmLocation(data.openstreetmap_location);
     setOpeningHours(data.opening_hours);
     setWhatsappNumber(data.whatsapp_business_number ?? "+256 200 904000");
+    setAdminNotifyNumbers(data.admin_notification_numbers ?? []);
     setAbout(data.about);
     setSocialLinks(data.social_links ?? []);
   }, [data]);
@@ -46,6 +49,7 @@ export function HotelInfoPage() {
           openstreetmap_location: osmLocation.trim(),
           opening_hours: openingHours.trim(),
           whatsapp_business_number: whatsappNumber.trim(),
+          admin_notification_numbers: adminNotifyNumbers.map((s) => s.trim()).filter(Boolean),
           about: about.trim(),
           social_links: socialLinks.map((s) => s.trim()).filter(Boolean),
         }),
@@ -61,6 +65,13 @@ export function HotelInfoPage() {
       setError(err instanceof Error ? err.message : "Could not save hotel info.");
     },
   });
+
+  const addNotifyNumber = () => {
+    const trimmed = newNotifyNumber.trim();
+    if (!trimmed) return;
+    setAdminNotifyNumbers((prev) => (prev.includes(trimmed) ? prev : [...prev, trimmed]));
+    setNewNotifyNumber("");
+  };
 
   const addLink = () => {
     const trimmed = newLink.trim();
@@ -143,6 +154,73 @@ export function HotelInfoPage() {
           <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
             Shown on the WhatsApp Inbox page and shared by the AI concierge.
           </p>
+        </div>
+
+        <div className="space-y-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-canvas)] p-4">
+          <div>
+            <div className="text-sm font-medium text-[var(--color-ink)]">
+              Admin WhatsApp notification numbers
+            </div>
+            <p className="mt-0.5 text-xs text-[var(--color-ink-muted)]">
+              All numbers here receive WhatsApp template alerts for new bookings and admin-connect requests.
+            </p>
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={newNotifyNumber}
+              onChange={(e) => setNewNotifyNumber(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addNotifyNumber();
+                }
+              }}
+              placeholder="+8801301807991"
+              className="flex-1 rounded-lg border border-[var(--color-border)] bg-white px-3.5 py-2 text-sm tabular-nums focus:border-[var(--color-brand)] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={addNotifyNumber}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface-muted)]"
+            >
+              <Plus className="h-4 w-4" />
+              Add number
+            </button>
+          </div>
+
+          {adminNotifyNumbers.length === 0 ? (
+            <p className="text-xs text-[var(--color-ink-muted)]">
+              No custom numbers saved yet. Add international numbers with country code (e.g. +8801301807991).
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {adminNotifyNumbers.map((num, index) => (
+                <div key={`${index}-${num}`} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    aria-label={`Admin WhatsApp number ${index + 1}`}
+                    value={num}
+                    onChange={(e) => {
+                      const next = [...adminNotifyNumbers];
+                      next[index] = e.target.value;
+                      setAdminNotifyNumbers(next);
+                    }}
+                    className="flex-1 rounded-lg border border-[var(--color-border)] bg-white px-3 py-1.5 text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-brand)] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setAdminNotifyNumbers((prev) => prev.filter((_, i) => i !== index))}
+                    aria-label={`Remove admin WhatsApp number ${index + 1}`}
+                    className="rounded-lg p-1.5 text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div>

@@ -286,15 +286,24 @@ class WhatsAppConfigView(APIView):
         verify_token_configured = bool(
             settings.VERIFY_TOKEN and settings.VERIFY_TOKEN != "YOUR_VERIFY_TOKEN"
         )
-        booking_notify_configured = bool(getattr(settings, "BOOKING_NOTIFY_NUMBER", "").strip())
+        from apps.whatsapp.services.whatsapp_api import get_admin_notification_numbers
+
+        notify_numbers = get_admin_notification_numbers("booking")
+        booking_notify_configured = bool(notify_numbers)
         booking_notify_template = (
             getattr(settings, "BOOKING_NOTIFY_TEMPLATE_NAME", "").strip()
             or "dawa_booking_notification"
         )
+        admin_connect_template = (
+            getattr(settings, "ADMIN_CONNECT_NOTIFY_TEMPLATE_NAME", "").strip()
+            or "dawa_admin_connect_notification"
+        )
         return Response({
             "business_number": business_number,
+            "admin_notification_numbers": [f"+{num}" for num in notify_numbers],
             "booking_notify_number_configured": booking_notify_configured,
             "booking_notify_template_name": booking_notify_template,
+            "admin_connect_notify_template_name": admin_connect_template,
             "graph_version": settings.WHATSAPP_GRAPH_VERSION,
             "webhook_url": webhook_url,
             "credentials_configured": credentials_configured,

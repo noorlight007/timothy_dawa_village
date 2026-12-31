@@ -31,12 +31,12 @@ from apps.whatsapp.services.carousel import (
 from apps.whatsapp.services.repository import store_message, store_user, turn_off_auto_bot
 from apps.whatsapp.services.whatsapp_api import (
     extract_message_fields,
+    get_admin_notification_numbers,
     get_available_rooms_message,
     get_booking_info_message,
     get_booking_message,
     get_cancellation_message,
     get_update_message,
-    parse_whatsapp_numbers,
     send_dawa_admin_connect_notification,
     send_dawa_booking_notification,
     send_whatsapp_message,
@@ -211,7 +211,7 @@ def process_webhook(self, payload: dict):
 
                     _send_text_and_record(sender, get_booking_message(result), headers, url)
 
-                    notify_numbers = parse_whatsapp_numbers(getattr(settings, "BOOKING_NOTIFY_NUMBER", ""))
+                    notify_numbers = get_admin_notification_numbers("booking")
                     if result.get("success") and notify_numbers:
                         booking = result["booking_data"]
                         for notify_num in notify_numbers:
@@ -396,11 +396,7 @@ def process_webhook(self, payload: dict):
                     _send_text_and_record(sender, msg_body, headers, url)
 
                     if result["success"]:
-                        notify_raw = (
-                            getattr(settings, "ADMIN_CONNECT_NOTIFY_NUMBER", "").strip()
-                            or getattr(settings, "BOOKING_NOTIFY_NUMBER", "").strip()
-                        )
-                        notify_numbers = parse_whatsapp_numbers(notify_raw)
+                        notify_numbers = get_admin_notification_numbers("connect")
                         if notify_numbers:
                             display_name = (profile_name or "").strip()
                             if not display_name:

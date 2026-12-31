@@ -21,6 +21,7 @@ export interface HotelProfile {
   openstreetmap_location: string;
   opening_hours: string;
   whatsapp_business_number: string;
+  admin_notification_numbers: string[];
   about: string;
   social_links: string[];
   updated_at: string;
