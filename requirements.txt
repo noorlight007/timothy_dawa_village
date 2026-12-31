@@ -1,6 +1,0 @@
-fastapi
-anthropic
-httpx
-python-dotenv
-mongoengine
-gunicorn

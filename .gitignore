@@ -1,41 +1,80 @@
-# Secrets
+# Secrets & environment files
 .env
 .env.*
 !.env.example
+backend/.env
+frontend/.env
+*.pem
+*.key
 
-# OS
+# OS generated files
 .DS_Store
+.DS_Store?
+._*
 Thumbs.db
 desktop.ini
 
-# Editors
+# Editors & IDEs
 .vscode/*
 !.vscode/extensions.json
 .idea/
 *.swp
+*.swo
+*~
+*.bak
+*.tmp
 
 # Logs
 *.log
 logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
-# Node
+# Node / Vite / TypeScript
 node_modules/
 dist/
+dist-ssr/
 build/
 coverage/
+.vite/
+.cache/
+*.tsbuildinfo
 
-# Python
+# Python / Django / Celery
 __pycache__/
 *.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
 .venv/
 venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+celerybeat-schedule*
+*.sqlite3
+*.sqlite3-journal
+backend/staticfiles/
+backend/media/
 
-# Flutter / Dart
+# Docker local overrides
+compose.override.yaml
+docker-compose.override.yml
+
+# Flutter / Dart (legacy safety)
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
 .packages
 .pub-cache/
 
-# Claude Code local settings
+# Local AI tool settings
 .claude/settings.local.json
+
+# Server address for deploy.sh
+deploy.env
